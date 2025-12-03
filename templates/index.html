@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment Analyzer - Google Cloud NLP</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .main-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .result-card {
+            margin-top: 30px;
+            border-radius: 15px;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .sentiment-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+        .example-btn {
+            margin: 5px;
+        }
+        textarea {
+            border-radius: 10px;
+        }
+        .btn-analyze {
+            border-radius: 10px;
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-card">
+        <!-- Header -->
+        <div class="text-center mb-4">
+            <h1 class="display-4 fw-bold text-primary">
+                <i class="bi bi-chat-quote"></i>
+                Аналізатор настрою
+            </h1>
+            <p class="lead text-muted">Google Cloud Natural Language API</p>
+        </div>
+
+        <!-- Input Form -->
+        <div class="mb-4">
+            <label for="textInput" class="form-label fw-bold fs-5">Введіть текст для аналізу:</label>
+            <textarea
+                class="form-control form-control-lg"
+                id="textInput"
+                rows="6"
+            ></textarea>
+        </div>
+
+        <!-- Example Buttons -->
+        <div class="mb-4">
+            <p class="text-muted small mb-2">Швидкі приклади:</p>
+            <button class="btn btn-sm btn-outline-success example-btn" onclick="setExample(0)">
+                Позитивний
+            </button>
+            <button class="btn btn-sm btn-outline-danger example-btn" onclick="setExample(1)">
+                Негативний
+            </button>
+            <button class="btn btn-sm btn-outline-secondary example-btn" onclick="setExample(2)">
+                Нейтральний
+            </button>
+        </div>
+
+        <!-- Analyze Entities Checkbox -->
+        <div class="form-check mb-4 d-none">
+            <input class="form-check-input" type="checkbox" id="analyzeEntities">
+            <label class="form-check-label" for="analyzeEntities">
+                Також виділити сутності (люди, місця, організації)
+            </label>
+        </div>
+
+        <!-- Analyze Button -->
+        <button class="btn btn-primary btn-analyze w-100" onclick="analyzeSentiment()">
+            <span id="buttonText">
+                <i class="bi bi-search"></i> Проаналізувати
+            </span>
+            <span id="loadingSpinner" class="d-none">
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                Аналіз...
+            </span>
+        </button>
+
+        <!-- Error Alert -->
+        <div id="errorAlert" class="alert alert-danger mt-3 d-none" role="alert"></div>
+
+        <!-- Results -->
+        <div id="results" class="d-none">
+            <!-- Sentiment Results -->
+            <div class="result-card p-4">
+                <h3 class="text-center mb-4">Результати аналізу</h3>
+
+                <div class="text-center mb-4">
+                    <div class="sentiment-icon" id="sentimentIcon"></div>
+                    <h2 id="sentimentLabel" class="fw-bold"></h2>
+                </div>
+
+                <div class="row">
+                    <div class="col-12 mb-3">
+                        <div class="card bg-primary bg-opacity-10">
+                            <div class="card-body text-center">
+                                <h5 class="card-title">Оцінка (Score)</h5>
+                                <p class="display-4 fw-bold text-primary" id="scoreValue">0.00</p>
+                                <small class="text-muted">від -1.0 (негативний) до 1.0 (позитивний)</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-light mt-3">
+                    <h6 class="fw-bold">Пояснення:</h6>
+                    <ul class="mb-0 small">
+                        <li><strong>Score</strong> показує емоційний тон тексту</li>
+                        <li>Позитивні значення (>0.25) - позитивний тон</li>
+                        <li>Негативні значення (<-0.25) - негативний тон</li>
+                        <li>Близько до 0 - нейтральний тон</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Entities Results -->
+            <div id="entitiesSection" class="result-card p-4 d-none">
+                <h4 class="mb-3">
+                    <i class="bi bi-tags"></i> Виділені сутності
+                </h4>
+                <div id="entitiesList"></div>
+            </div>
+        </div>
+
+        <!-- Info Section -->
+        <div class="mt-5 pt-4 border-top d-none">
+            <h5 class="fw-bold mb-3">Про Google Cloud Natural Language API</h5>
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 class="text-primary">Функціонал:</h6>
+                    <ul class="small">
+                        <li>Аналіз тону/настрою</li>
+                        <li>Виділення сутностей</li>
+                        <li>Синтаксичний аналіз</li>
+                        <li>Класифікація контенту</li>
+                    </ul>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="text-primary">Застосування:</h6>
+                    <ul class="small">
+                        <li>Аналіз відгуків клієнтів</li>
+                        <li>Моніторинг соц. мереж</li>
+                        <li>Обробка звернень</li>
+                        <li>Аналіз ринкових настроїв</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const examples = [
+            "This is absolutely fantastic! I love this product so much. Best purchase ever! Highly recommend to everyone!",
+            "This is terrible and disappointing. Worst experience ever. Completely unsatisfied and very frustrated with this service.",
+            "The item arrived. It is blue. The package contained one unit."
+        ];
+
+        function setExample(index) {
+            document.getElementById('textInput').value = examples[index];
+        }
+
+        async function analyzeSentiment() {
+            const text = document.getElementById('textInput').value.trim();
+            const analyzeEntities = document.getElementById('analyzeEntities').checked;
+
+            if (!text) {
+                showError('Будь ласка, введіть текст для аналізу');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('buttonText').classList.add('d-none');
+            document.getElementById('loadingSpinner').classList.remove('d-none');
+            document.getElementById('errorAlert').classList.add('d-none');
+            document.getElementById('results').classList.add('d-none');
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        analyze_entities: analyzeEntities
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Помилка при аналізі');
+                }
+
+                displayResults(data);
+
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                // Hide loading
+                document.getElementById('buttonText').classList.remove('d-none');
+                document.getElementById('loadingSpinner').classList.add('d-none');
+            }
+        }
+
+        function displayResults(data) {
+            const sentiment = data.sentiment;
+
+            // Update sentiment values
+            const scoreElement = document.getElementById('scoreValue');
+            const labelElement = document.getElementById('sentimentLabel');
+            const iconElement = document.getElementById('sentimentIcon');
+
+            if (scoreElement) scoreElement.textContent = sentiment.score;
+            if (labelElement) {
+                labelElement.textContent = sentiment.label;
+                labelElement.className = `fw-bold text-${sentiment.color}`;
+            }
+
+            // Update icon
+            const icons = {
+                'positive': '<i class="bi bi-emoji-smile text-success"></i>',
+                'negative': '<i class="bi bi-emoji-frown text-danger"></i>',
+                'neutral': '<i class="bi bi-emoji-neutral text-secondary"></i>'
+            };
+            if (iconElement) iconElement.innerHTML = icons[sentiment.type];
+
+            // Display entities if available (but hide section since checkbox is hidden)
+            const entitiesSection = document.getElementById('entitiesSection');
+            if (data.entities && data.entities.length > 0) {
+                let entitiesHTML = '<div class="table-responsive"><table class="table table-hover">';
+                entitiesHTML += '<thead><tr><th>Назва</th><th>Тип</th><th>Важливість</th></tr></thead><tbody>';
+
+                data.entities.forEach(entity => {
+                    entitiesHTML += `
+                        <tr>
+                            <td><strong>${entity.name}</strong></td>
+                            <td><span class="badge bg-primary">${entity.type}</span></td>
+                            <td>${(entity.salience * 100).toFixed(1)}%</td>
+                        </tr>
+                    `;
+                });
+
+                entitiesHTML += '</tbody></table></div>';
+                document.getElementById('entitiesList').innerHTML = entitiesHTML;
+                if (entitiesSection) entitiesSection.classList.remove('d-none');
+            } else {
+                if (entitiesSection) entitiesSection.classList.add('d-none');
+            }
+
+            // Show results
+            const resultsElement = document.getElementById('results');
+            if (resultsElement) resultsElement.classList.remove('d-none');
+        }
+
+        function showError(message) {
+            const errorAlert = document.getElementById('errorAlert');
+            errorAlert.textContent = message;
+            errorAlert.classList.remove('d-none');
+        }
+
+        // Enter to submit
+        document.getElementById('textInput').addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'Enter') {
+                analyzeSentiment();
+            }
+        });
+    </script>
+</body>
+</html>
